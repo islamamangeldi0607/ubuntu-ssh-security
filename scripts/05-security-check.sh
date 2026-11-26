@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Қауіпсіздікті тексеру. КЛИЕНТ компьютерінен іске қосылады.
-# Қолдану: ./05-security-check.sh <сервер IP> [пайдаланушы]
+# Қолдану: ./05-security-check.sh <сервер IP> [пайдаланушы] [порт]
 set -uo pipefail
 
 HOST="${1:?Сервер IP енгізіңіз}"
 USER_NAME="${2:-student}"
-OPTS=(-o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new)
+PORT="${3:-22}"
+OPTS=(-p "$PORT" -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new)
 
 echo "== 1. Парольмен кіру (кілтсіз) =="
 ssh "${OPTS[@]}" -o PubkeyAuthentication=no -o PreferredAuthentications=password \
@@ -21,8 +22,8 @@ ssh "${OPTS[@]}" -o BatchMode=yes "$USER_NAME@$HOST" "echo OK: \$(whoami)@\$(hos
 
 echo; echo "== 4. Ашық порттар (nmap) =="
 if command -v nmap >/dev/null; then
-  nmap -Pn -p 1-1024 "$HOST" | grep -E "^[0-9]+/|Host is"
-  echo "Күтілетін нәтиже: тек 22/tcp open"
+  nmap -Pn -p 1-10000 "$HOST" | grep -E "^[0-9]+/|Host is"
+  echo "Күтілетін нәтиже: тек ${PORT}/tcp open"
 else
   echo "nmap орнатылмаған: sudo apt install nmap"
 fi

@@ -1,0 +1,66 @@
+---
+# Серверді қатаңдату: пакеттер, SSH, UFW.
+# Іске қосу: ansible-playbook -i inventory.ini hardening.yml --ask-become-pass
+# Алдын ала: ansible-galaxy collection install community.general
+# ЕСКЕРТУ: парольді өшірмес бұрын SSH-кілтпен кіре алатыныңызды тексеріңіз.
+- name: Ubuntu Server қауіпсіздігін баптау
+  hosts: servers
+  become: true
+
+  tasks:
+    - name: Қажетті пакеттерді орнату
+      ansible.builtin.apt:
+        name: [ufw, fail2ban, auditd, rsync]
+        state: present
+        update_cache: true
+
+    - name: SSH қатаңдату (кілттен басқаның бәрін жабу)
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/99-hardening.conf
+        mode: "0644"
+        content: |
+          PasswordAuthentication no
+          PermitRootLogin no
+          PubkeyAuthentication yes
+          KbdInteractiveAuthentication no
+          MaxAuthTries 3
+          LoginGraceTime 30
+          X11Forwarding no
+      notify: Restart ssh
+
+    - name: UFW әдепкі саясаты (кіріс жабық)
+      community.general.ufw:
+        default: deny
+        direction: incoming
+
+    - name: UFW әдепкі саясаты (шығыс ашық)
+      community.general.ufw:
+        default: allow
+        direction: outgoing
+
+    - name: SSH-қа рұқсат (enable-ге дейін)
+      community.general.ufw:
+        rule: allow
+        name: OpenSSH
+
+    - name: UFW қосу
+      community.general.ufw:
+        state: enabled
+
+    - name: Fail2ban іске қосу
+      ansible.builtin.service:
+        name: fail2ban
+        state: started
+        enabled: true
+
+    - name: auditd іске қосу
+      ansible.builtin.service:
+        name: auditd
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: ssh
+        state: restarted

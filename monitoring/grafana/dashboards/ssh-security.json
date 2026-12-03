@@ -1,0 +1,58 @@
+{
+  "uid": "ssh-security",
+  "title": "SSH қауіпсіздігі",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Сәтсіз кірулер",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "ssh_failed_logins_total", "refId": "A" }]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Бұғатталған IP",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "ssh_banned_ips", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Кілтпен кіру",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "ssh_accepted_logins_total{method=\"publickey\"}", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Парольмен кіру (0 болуы керек)",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "ssh_accepted_logins_total{method=\"password\"}", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Сәтсіз әрекеттер (уақыт бойынша)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "ssh_failed_logins_total", "refId": "A" }]
+    },
+    {
+      "id": 6, "type": "bargauge", "title": "IP бойынша сәтсіз әрекеттер",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "ssh_failed_logins_by_ip", "legendFormat": "{{ip}}", "refId": "A" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "CPU жүктемесі, %",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[2m])) * 100)", "refId": "A" }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Жедел жад, пайдаланылған %",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100", "refId": "A" }]
+    }
+  ]
+}

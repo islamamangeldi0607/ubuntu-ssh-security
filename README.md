@@ -1,76 +1,86 @@
-# Ubuntu Server қауіпсіздігі: SSH, SSH-кілт, UFW, мониторинг
+# Linux және SSH негізінде қашықтағы серверлерді қауіпсіз басқару
 
-Университет жобасы: Ubuntu Server 24.04 құрып, оны SSH-кілт, UFW, fail2ban және auditd арқылы қауіпсіз қашықтан басқару, резервтік көшірме мен мониторингті автоматтандыру.
+«DevOps инженериясы» пәнінің жобалық жұмысы (СОӨЖ). Қ.И. Сәтбаев атындағы ҚазҰТЗУ, ИАиИТ, Ақпараттық жүйе кафедрасы.
 
-**Толық есеп:** [REPORT.md](REPORT.md) және [Word нұсқасы](docs/Ubuntu_Server_SSH_esep.docx)
+Жоба Ubuntu Server 24.04 серверін SSH-кілт, UFW, Fail2ban, auditd арқылы қорғайды, баптауды Bash/Ansible-мен автоматтандырады, SSH оқиғаларын Prometheus + Grafana арқылы бақылайды. Код Git-пен басқарылады, CI/CD GitHub Actions-та жұмыс істейді.
 
-## Жоба тобы
+**Есеп:** [docs/Ubuntu_Server_SSH_esep.docx](docs/Ubuntu_Server_SSH_esep.docx)
+
+## Команда
 
 | Қатысушы | Рөлі | Міндеттері |
 | --- | --- | --- |
-| Амангелді Ислам | Жоба жетекшісі, зерттеуші | Жоспар, міндеттерді бөлу, мерзімді бақылау. SSH орнату және баптау (sshd_config). SSH-кілт, парольді өшіру. Root-қа тыйым, портты өзгерту |
-| Өмірғали Даулет | Linux серверді дайындау және құқықтарды басқару, құрушы | VM құру. Желі (IP, hostname). Пайдаланушылар, топтар, sudo. Файрвол (UFW/iptables), порттарды жабу. Жүйені жаңарту, пакеттер |
-| Туралиев Нурдаулет | Мониторинг, автоматтандыру, құжаттама, талдаушы | Журналдарды талдау (auth.log, journalctl), auditd. Bash-скрипттер: резервтік көшірме, scp/rsync. Қашықтан басқаруды тестілеу, шабуыл имитациясы |
+| Амангелді Ислам | Жоба жетекшісі, зерттеуші | Жоспар, мерзім, SSH баптауы (sshd_config), кілт, парольді өшіру, root тыйымы, порт |
+| Өмірғали Даулет | Linux серверді дайындау және құқықтарды басқару, құрушы | VM, желі (IP, hostname), пайдаланушылар, топтар, sudo, UFW/iptables, жаңарту |
+| Туралиев Нурдаулет | Мониторинг, автоматтандыру, құжаттама, талдаушы | auth.log, journalctl, auditd, Bash (backup, rsync/scp), тестілеу, шабуыл имитациясы |
 
-## Құрылымы
+## Репозиторий құрылымы
 
-| Жол | Мазмұны | Жауапты |
-| --- | --- | --- |
-| [REPORT.md](REPORT.md) | Қазақ тіліндегі есеп (қысқаша) | Туралиев Н. |
-| `docs/Ubuntu_Server_SSH_esep.docx` | Толық есеп (Word) | Туралиев Н. |
-| `scripts/00-system-prep.sh` | Hostname, жаңарту, пакеттер, топтар | Өмірғали Д. |
-| `scripts/01-add-user.sh` | Пайдаланушы қосу, кілтті беру | Өмірғали Д. |
-| `scripts/02-harden-ssh.sh` | Парольді және root кіруін өшіру | Амангелді И. |
-| `scripts/03-firewall.sh` | UFW баптау | Өмірғали Д. |
-| `scripts/04-fail2ban.sh` | fail2ban орнату | Өмірғали Д. |
-| `scripts/05-security-check.sh` | Клиенттен қауіпсіздікті тексеру | Туралиев Н. |
-| `scripts/06-change-ssh-port.sh` | SSH портын өзгерту | Амангелді И. |
-| `scripts/07-auditd.sh` | auditd ережелері | Туралиев Н. |
-| `scripts/08-log-analysis.sh` | auth.log / journalctl талдауы | Туралиев Н. |
-| `scripts/09-backup.sh` | Резервтік көшірме, rsync/scp | Туралиев Н. |
-| `scripts/10-attack-simulation.sh` | Шабуыл имитациясы (тек зертхана) | Туралиев Н. |
-| `docs/screenshots/` | Есепке арналған скриншоттар | Барлығы |
-
-## Жылдам бастау
-
-Клиентте алдымен кілт жасап, серверге көшіріңіз (пароль әлі қосулы кезде):
-
-```bash
-ssh-keygen -t ed25519
-ssh-copy-id admin@<сервер IP>
+```
+.
+├── app/                    # ssh-exporter қосымшасы (Python, тек stdlib)
+│   ├── ssh_exporter.py     #   /health, /metrics, /summary
+│   ├── test_ssh_exporter.py#   11 unit-тест
+│   └── Dockerfile
+├── docker-compose.yml      # ssh-exporter + node-exporter + Prometheus + Grafana
+├── monitoring/             # prometheus.yml, alerts.yml, Grafana dashboard (provisioning)
+├── ansible/                # hardening.yml, inventory.ini
+├── scripts/                # Bash: 00-10 қорғау, 11-13 Git, check-secrets.sh
+├── .github/workflows/ci.yml# CI/CD: lint, test, docker build, smoke-test, deploy-test
+├── docs/                   # Word есебі, скриншоттар
+├── .env.example            # құпия сөздер .env ішінде (GitHub-қа түспейді)
+└── .gitignore
 ```
 
-Серверде:
+## Git қауіпсіздігі (логин/парольсіз)
+
+Репозиторийде логин, пароль, токен немесе жеке кілт болмайды. Кіру тек рұқсатпен:
+
+| Скрипт | Не істейді |
+| --- | --- |
+| `scripts/11-git-client-setup.sh` | `user.name/email`, GitHub үшін жеке ed25519 кілт, `~/.ssh/config`. Жария кілтті GitHub-қа қосасыз |
+| `scripts/12-git-server-setup.sh` | Серверде `git` пайдаланушысы (`git-shell`), bare репозиторий, тек `authorized_keys` арқылы рұқсат |
+| `scripts/13-git-publish.sh` | Құпияны тексеріп, SSH URL арқылы GitHub-қа жүктейді. URL ішіндегі парольді қабылдамайды |
+| `scripts/check-secrets.sh` | `pre-commit` хук: жеке кілт пен токен коммитке түспейді |
 
 ```bash
-git clone https://github.com/<қолданушы>/<репозиторий>.git
-cd <репозиторий>/scripts
-sudo ./00-system-prep.sh ubuntu-server
-sudo ./01-add-user.sh student
-sudo ./03-firewall.sh
-sudo ./04-fail2ban.sh
-sudo ./07-auditd.sh
-sudo ./02-harden-ssh.sh          # парольді және root-ты өшіреді
-sudo ./06-change-ssh-port.sh 2222   # қалауымен
+./scripts/11-git-client-setup.sh "Аты Жөні" "email@example.com"
+# жария кілтті GitHub: Settings -> SSH and GPG keys -> New SSH key
+ssh -T git@github.com
+cp scripts/check-secrets.sh .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+./scripts/13-git-publish.sh git@github.com:<қолданушы>/<репозиторий>.git "Жобаны жаңарту"
 ```
 
-Клиентте тексеру және шабуыл имитациясы (тек өз серверіңізге):
+Командалық жұмыс: `main` қорғалған, жұмыс `feature/*` тармақтарында, өзгерістер Pull Request арқылы CI өткеннен кейін қосылады.
+
+## Қосымшаны іске қосу
 
 ```bash
-./scripts/05-security-check.sh <сервер IP> student 2222
-./scripts/10-attack-simulation.sh <сервер IP> 2222 8
+# тесттер
+python3 -m unittest discover -s app -v
+
+# Docker стегі
+cp .env.example .env        # GRAFANA_PASSWORD мәнін толтырыңыз
+docker compose up -d --build
+# ssh-exporter :8000, Prometheus :9090, Grafana :3000
 ```
 
-Серверде мониторинг пен резервтік көшірме:
+## Серверді қорғау тәртібі
 
 ```bash
-sudo ./scripts/08-log-analysis.sh
-sudo REMOTE_HOST=<басқа машина IP> ./scripts/09-backup.sh
+sudo ./scripts/00-system-prep.sh ubuntu-server
+sudo ./scripts/01-add-user.sh student
+sudo ./scripts/03-firewall.sh
+sudo ./scripts/04-fail2ban.sh
+sudo ./scripts/07-auditd.sh
+sudo ./scripts/02-harden-ssh.sh          # парольді және root-ты өшіреді
+sudo ./scripts/06-change-ssh-port.sh 2222  # қалауымен
+# немесе Ansible:
+ansible-playbook -i ansible/inventory.ini ansible/hardening.yml --ask-become-pass
 ```
 
-> `02-harden-ssh.sh` және `06-change-ssh-port.sh` алдында кілтпен кіре алатыныңызға көз жеткізіңіз және екінші SSH терминалын ашық ұстаңыз.
->
-> `10-attack-simulation.sh` тек өзіңіздің зертханалық серверіңізге арналған.
+> `02` және `06` алдында кілтпен кіре алатыныңызды тексеріп, екінші SSH терминалын ашық ұстаңыз.
+> `10-attack-simulation.sh` тек өз зертханалық серверіңізге арналған.
 
 ## Лицензия
 

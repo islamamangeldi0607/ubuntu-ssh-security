@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (shell, YAML, secrets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck (барлық скрипттер)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          shellcheck -S warning scripts/*.sh
+
+      - name: YAML тексеру
+        run: |
+          pip install yamllint
+          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" \
+            docker-compose.yml monitoring ansible .github
+
+      - name: Құпия деректерді іздеу
+        run: |
+          if grep -rnIE 'BEGIN (OPENSSH|RSA|EC|DSA) PRIVATE KEY|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}' \
+               --exclude-dir=.git --exclude=check-secrets.sh --exclude=13-git-publish.sh --exclude=ci.yml .; then
+            echo "Құпия табылды"; exit 1
+          fi
+
+  test:
+    name: Unit tests (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Тесттерді іске қосу
+        run: python -m unittest discover -s app -v
+
+  ansible:
+    name: Ansible syntax-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ansible-lint және syntax-check
+        run: |
+          pip install ansible ansible-lint
+          ansible-galaxy collection install community.general
+          ansible-playbook -i ansible/inventory.ini ansible/hardening.yml --syntax-check
+          ansible-lint ansible/hardening.yml || true
+
+  docker:
+    name: Docker image және smoke-test
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Docker образын құрастыру
+        run: docker build -t ssh-exporter:ci app
+
+      - name: Smoke-test (/health және /metrics)
+        run: |
+          echo 'Dec  3 10:00:01 srv sshd[1]: Failed password for root from 203.0.113.7 port 22 ssh2' > /tmp/auth.log
+          docker run -d --name t -p 8000:8000 -e AUTH_LOG=/data/auth.log -v /tmp/auth.log:/data/auth.log:ro ssh-exporter:ci
+          for i in $(seq 1 10); do curl -sf localhost:8000/health && break || sleep 1; done
+          curl -sf localhost:8000/metrics | grep -q 'ssh_failed_logins_total 1'
+          docker rm -f t
+
+      - name: docker compose конфигурациясын тексеру
+        env:
+          GRAFANA_PASSWORD: ci-only-not-a-secret
+        run: docker compose config -q
+
+      - name: Образды осалдықтарға тексеру (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ssh-exporter:ci
+          severity: CRITICAL
+          exit-code: "0"
+
+  deploy-test:
+    name: Тест ортасына орналастыру (compose up)
+    runs-on: ubuntu-latest
+    needs: [docker]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Стекті көтеру және Prometheus тексеру
+        env:
+          GRAFANA_PASSWORD: ci-only-not-a-secret
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 30); do curl -sf localhost:9090/-/ready && break || sleep 2; done
+          curl -sf localhost:8000/health
+          curl -sf 'localhost:9090/api/v1/targets' | grep -q ssh-exporter
+          docker compose down -v

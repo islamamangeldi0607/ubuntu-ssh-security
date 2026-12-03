@@ -1,0 +1,34 @@
+groups:
+  - name: ssh-security
+    rules:
+      - alert: ManyFailedSshLogins
+        expr: ssh_failed_logins_total > 20
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Көп сәтсіз SSH кіру әрекеті ({{ $value }})"
+
+      - alert: PasswordLoginUsed
+        expr: ssh_accepted_logins_total{method="password"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Парольмен кіру табылды: PasswordAuthentication өшірілуі керек еді"
+
+      - alert: ExporterDown
+        expr: up{job="ssh-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ssh-exporter қолжетімсіз"
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU жүктемесі 85%-дан жоғары"

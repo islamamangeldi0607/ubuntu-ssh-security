@@ -4,3 +4,8 @@ id_*
 *.pem
 *.key
 .env
+
+# Docker / орта
+.env
+__pycache__/
+*.pyc

@@ -4,7 +4,7 @@
 
 Жоба Ubuntu Server 24.04 серверін SSH-кілт, UFW, Fail2ban, auditd арқылы қорғайды, баптауды Bash/Ansible-мен автоматтандырады, SSH оқиғаларын Prometheus + Grafana арқылы бақылайды. Код Git-пен басқарылады, CI/CD GitHub Actions-та жұмыс істейді.
 
-**Есеп:** [docs/Ubuntu_Server_SSH_esep.docx](docs/Ubuntu_Server_SSH_esep.docx)
+**Есеп:** [docs/Ubuntu_Server_SSH_esep.docx](docs/Ubuntu_Server_SSH_esep.docx) · **Мақала:** [docs/Makala_SSH_DevOps.docx](docs/Makala_SSH_DevOps.docx)
 
 ## Команда
 

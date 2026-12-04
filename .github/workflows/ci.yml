@@ -70,10 +70,10 @@ jobs:
       - name: Smoke-test (/health және /metrics)
         run: |
           echo 'Dec  3 10:00:01 srv sshd[1]: Failed password for root from 203.0.113.7 port 22 ssh2' > /tmp/auth.log
-          docker run -d --name t -p 8000:8000 -e AUTH_LOG=/data/auth.log -v /tmp/auth.log:/data/auth.log:ro ssh-exporter:ci
+          docker run -d --name ssh-exporter-ci -p 8000:8000 -e AUTH_LOG=/data/auth.log -v /tmp/auth.log:/data/auth.log:ro ssh-exporter:ci
           for i in $(seq 1 10); do curl -sf localhost:8000/health && break || sleep 1; done
           curl -sf localhost:8000/metrics | grep -q 'ssh_failed_logins_total 1'
-          docker rm -f t
+          docker rm -f ssh-exporter-ci
 
       - name: docker compose конфигурациясын тексеру
         env:

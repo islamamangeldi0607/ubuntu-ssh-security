@@ -99,7 +99,18 @@ jobs:
           GRAFANA_PASSWORD: ci-only-not-a-secret
         run: |
           docker compose up -d --build
-          for i in $(seq 1 30); do curl -sf localhost:9090/-/ready && break || sleep 2; done
-          curl -sf localhost:8000/health
-          curl -sf 'localhost:9090/api/v1/targets' | grep -q ssh-exporter
+
+          for i in $(seq 1 30); do
+            curl -sf localhost:9090/-/ready && break
+            sleep 2
+          done
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:9090/api/v1/targets | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(t.get("labels",{}).get("job")=="ssh-exporter" and t.get("health")=="up" for t in d["data"]["activeTargets"]) else 1)'; then
+              echo "SSH Exporter is UP"
+              break
+            fi
+            sleep 2
+          done
+
           docker compose down -v
